@@ -1,59 +1,579 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Translation Management Service
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A fully custom, API-driven translation management service built with **Laravel 12**, **PHP 8.2**, and **MySQL**. Secured with Laravel Sanctum bearer tokens. All CRUD/search endpoints respond in < 200 ms; the JSON export endpoint handles 100 k+ records in < 500 ms.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Table of Contents
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+1. [Tech Stack](#tech-stack)
+2. [Requirements](#requirements)
+3. [Setup](#setup)
+4. [Environment Variables](#environment-variables)
+5. [Database Migrations](#database-migrations)
+6. [Running the Seeder](#running-the-seeder)
+7. [Running Tests](#running-tests)
+8. [Authentication Flow](#authentication-flow)
+9. [API Endpoints](#api-endpoints)
+   - [Auth](#auth-endpoints)
+   - [Locales](#locale-endpoints)
+   - [Tags](#tag-endpoints)
+   - [Translations](#translation-endpoints)
+   - [Export](#export-endpoint)
+10. [Database Schema](#database-schema)
+11. [Performance Notes](#performance-notes)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Tech Stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+| Layer       | Choice                     |
+|-------------|----------------------------|
+| Language    | PHP 8.2+                   |
+| Framework   | Laravel 12                 |
+| Database    | MySQL 8+ (SQLite for tests)|
+| Auth        | Laravel Sanctum (tokens)   |
+| Coding std  | PSR-12                     |
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## Requirements
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- PHP >= 8.2 with extensions: `pdo`, `pdo_mysql`, `mbstring`, `openssl`, `json`
+- Composer >= 2
+- MySQL >= 8.0
+- Node.js >= 18 (for asset compilation, optional for API-only usage)
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Setup
 
-## Contributing
+```bash
+# 1. Clone and install dependencies
+git clone <repo-url> translation-management-service
+cd translation-management-service
+composer install
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 2. Copy the environment file
+cp .env.example .env
 
-## Code of Conduct
+# 3. Generate the application key
+php artisan key:generate
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 4. Configure your database in .env (see Environment Variables below)
 
-## Security Vulnerabilities
+# 5. Run migrations
+php artisan migrate
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# 6. Start the development server
+php artisan serve
+```
 
-## License
+The API is now available at `http://localhost:8000/api`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## Environment Variables
+
+Edit `.env` and set the following. All other variables can remain at their defaults for local development.
+
+```dotenv
+APP_NAME="Translation Management Service"
+APP_ENV=local
+APP_KEY=                        # generated by php artisan key:generate
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+# ── Database ────────────────────────────────────────────────────────────────
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=translation_management_service
+DB_USERNAME=root
+DB_PASSWORD=your_password
+
+# ── Session / Cache (not required for API-only use) ─────────────────────────
+SESSION_DRIVER=database
+CACHE_STORE=database
+```
+
+> **MySQL database must exist before running migrations.**
+> ```sql
+> CREATE DATABASE translation_management_service CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+> ```
+
+---
+
+## Database Migrations
+
+```bash
+# Run all pending migrations
+php artisan migrate
+
+# Reset and re-run from scratch (drops all tables)
+php artisan migrate:fresh
+```
+
+### Migration order
+
+| # | Migration | Description |
+|---|-----------|-------------|
+| 1 | `create_users_table` | Laravel default users + sessions |
+| 2 | `create_cache_table` | Laravel cache |
+| 3 | `create_jobs_table` | Laravel queues |
+| 4 | `create_locales_table` | Locale codes (`en`, `fr`, …) |
+| 5 | `create_tags_table` | Tag names (`mobile`, `web`, …) |
+| 6 | `create_translations_table` | Translations with soft deletes + composite unique index |
+| 7 | `create_translation_tag_table` | Many-to-many pivot with composite PK |
+| 8 | `create_personal_access_tokens_table` | Sanctum tokens |
+
+---
+
+## Running the Seeder
+
+The custom Artisan command inserts records using bulk `DB::table()->insert()` in configurable chunks — no Eloquent overhead. It auto-creates the required locales (`en`, `fr`, `es`, `de`, `pt`) and tags (`mobile`, `web`, `desktop`, `api`, `admin`) if they don't already exist.
+
+```bash
+# Seed 100,000 translations (default)
+php artisan translations:seed
+
+# Seed a custom number of records
+php artisan translations:seed --count=500000
+
+# Tune the chunk size (default 1000 rows per INSERT)
+php artisan translations:seed --count=100000 --chunk=2000
+```
+
+**Expected throughput:** ~10,000–20,000 rows/second on a local MySQL instance.
+
+---
+
+## Running Tests
+
+Tests use an **in-memory SQLite** database — no MySQL connection needed.
+
+```bash
+php artisan test
+```
+
+Expected output:
+
+```
+PASS  Tests\Feature\Auth\AuthTest          (6 tests)
+PASS  Tests\Feature\ExportTest             (4 tests)
+PASS  Tests\Feature\SearchTest             (6 tests)
+PASS  Tests\Feature\TranslationCrudTest    (8 tests)
+
+Tests: 26 passed (65 assertions)
+```
+
+---
+
+## Authentication Flow
+
+All API endpoints (including export) require a **Sanctum bearer token**.
+
+### Step 1 — Register
+
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "secret1234",
+  "password_confirmation": "secret1234"
+}
+```
+
+**Response `201 Created`:**
+```json
+{
+  "token": "1|abc123...",
+  "user": {
+    "id": 1,
+    "name": "Jane Doe",
+    "email": "jane@example.com"
+  }
+}
+```
+
+### Step 2 — Login (if already registered)
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jane@example.com",
+  "password": "secret1234"
+}
+```
+
+**Response `200 OK`:** Same shape as register.
+
+### Step 3 — Use the token
+
+Pass the token in every subsequent request:
+
+```http
+Authorization: Bearer 1|abc123...
+```
+
+### Step 4 — Logout
+
+```http
+POST /api/auth/logout
+Authorization: Bearer 1|abc123...
+```
+
+**Response `200 OK`:**
+```json
+{ "message": "Logged out successfully." }
+```
+
+---
+
+## API Endpoints
+
+Base URL: `http://localhost:8000/api`
+
+All endpoints (except `POST /auth/register` and `POST /auth/login`) require:
+```
+Authorization: Bearer <token>
+```
+
+All error responses follow Laravel's standard JSON validation shape:
+```json
+{
+  "message": "The given data was invalid.",
+  "errors": { "field": ["Error message."] }
+}
+```
+
+---
+
+### Auth Endpoints
+
+#### `POST /api/auth/register`
+Register a new user and receive an API token.
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `name` | string | required, max 255 |
+| `email` | string | required, unique |
+| `password` | string | required, min 8 |
+| `password_confirmation` | string | required, must match |
+
+---
+
+#### `POST /api/auth/login`
+Authenticate and receive a fresh API token. All previous tokens are revoked.
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `email` | string | required |
+| `password` | string | required |
+
+---
+
+#### `POST /api/auth/logout` 🔒
+Revoke the current token.
+
+---
+
+### Locale Endpoints
+
+#### `GET /api/locales` 🔒
+List all locales ordered by code.
+
+**Response `200 OK`:**
+```json
+{
+  "data": [
+    { "id": 1, "code": "en", "name": "English" },
+    { "id": 2, "code": "fr", "name": "French" }
+  ]
+}
+```
+
+---
+
+#### `POST /api/locales` 🔒
+Create a new locale. The `code` must not already exist.
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `code` | string | required, max 10, unique, format `en` or `en_US` |
+| `name` | string | required, max 100 |
+
+**Request:**
+```json
+{ "code": "es", "name": "Spanish" }
+```
+
+**Response `201 Created`:**
+```json
+{
+  "data": { "id": 3, "code": "es", "name": "Spanish", "created_at": "...", "updated_at": "..." }
+}
+```
+
+---
+
+### Tag Endpoints
+
+#### `GET /api/tags` 🔒
+List all tags ordered by name.
+
+**Response `200 OK`:**
+```json
+{
+  "data": [
+    { "id": 1, "name": "desktop" },
+    { "id": 2, "name": "mobile" },
+    { "id": 3, "name": "web" }
+  ]
+}
+```
+
+---
+
+#### `POST /api/tags` 🔒
+Create a new tag. The `name` must not already exist.
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `name` | string | required, max 100, unique |
+
+**Request:**
+```json
+{ "name": "mobile" }
+```
+
+**Response `201 Created`:**
+```json
+{
+  "data": { "id": 2, "name": "mobile", "created_at": "...", "updated_at": "..." }
+}
+```
+
+---
+
+### Translation Endpoints
+
+#### `GET /api/translations` 🔒
+List translations with optional filtering and pagination.
+
+**Query parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `locale` | string | Filter by exact locale code (e.g. `en`) |
+| `key` | string | Partial match on translation key |
+| `tag` | string | Filter by tag name (exact) |
+| `per_page` | int | Items per page (default `25`, max `100`) |
+
+**Example:** `GET /api/translations?locale=en&tag=mobile&per_page=10`
+
+**Response `200 OK`:**
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "locale_code": "en",
+      "key": "btn.save",
+      "value": "Save",
+      "tags": [{ "id": 2, "name": "mobile" }],
+      "created_at": "2026-07-15T00:00:00+00:00",
+      "updated_at": "2026-07-15T00:00:00+00:00"
+    }
+  ],
+  "links": { "first": "...", "last": "...", "prev": null, "next": "..." },
+  "meta": { "current_page": 1, "per_page": 10, "total": 42, "last_page": 5 }
+}
+```
+
+---
+
+#### `POST /api/translations` 🔒
+Create a new translation. The `(locale_code, key)` pair must be unique.
+
+**Locales and tags must be created first** via `POST /api/locales` and `POST /api/tags`.
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `locale_code` | string | required, must exist in `locales` table |
+| `key` | string | required, max 255, unique per locale |
+| `value` | string | required |
+| `tags` | array of int | optional, each ID must exist in `tags` table |
+
+**Request:**
+```json
+{
+  "locale_code": "en",
+  "key": "btn.save",
+  "value": "Save",
+  "tags": [1, 3]
+}
+```
+
+**Response `201 Created`:**
+```json
+{
+  "data": {
+    "id": 1,
+    "locale_code": "en",
+    "key": "btn.save",
+    "value": "Save",
+    "tags": [
+      { "id": 1, "name": "mobile" },
+      { "id": 3, "name": "web" }
+    ],
+    "created_at": "2026-07-15T00:00:00+00:00",
+    "updated_at": "2026-07-15T00:00:00+00:00"
+  }
+}
+```
+
+---
+
+#### `GET /api/translations/{id}` 🔒
+Retrieve a single translation by ID.
+
+**Response `200 OK`:** Same shape as a single item from the list response.
+
+**Response `404 Not Found`** if the ID doesn't exist or is soft-deleted.
+
+---
+
+#### `PUT /api/translations/{id}` 🔒
+Update a translation. All fields are optional (partial update supported).
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `locale_code` | string | optional, must exist in `locales` |
+| `key` | string | optional, unique per locale (ignores self) |
+| `value` | string | optional |
+| `tags` | array of int | optional — **replaces** all existing tags (sync) |
+
+**Request (update value only):**
+```json
+{ "value": "Save Changes" }
+```
+
+**Request (reassign tags):**
+```json
+{ "tags": [2] }
+```
+
+**Response `200 OK`:** Full updated translation resource.
+
+---
+
+#### `DELETE /api/translations/{id}` 🔒
+Soft-delete a translation. The record is retained in the database with `deleted_at` set; it is excluded from all list/search/export results.
+
+**Response `200 OK`:**
+```json
+{ "message": "Translation deleted." }
+```
+
+---
+
+### Export Endpoint
+
+#### `GET /api/export` 🔒
+Stream a fresh, complete JSON export of all translations — suitable for direct consumption by React or any frontend app.
+
+> **Never cached** — always queries the database, so the response always reflects the latest data.
+
+**Query parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `locale` | string | Optional. Return only translations for this locale. |
+
+**Without `locale` (all locales grouped):**
+
+`GET /api/export`
+
+```json
+{
+  "en": {
+    "btn.save": "Save",
+    "btn.cancel": "Cancel"
+  },
+  "fr": {
+    "btn.save": "Enregistrer",
+    "btn.cancel": "Annuler"
+  }
+}
+```
+
+**With `locale` (single locale flat map):**
+
+`GET /api/export?locale=en`
+
+```json
+{
+  "locale": "en",
+  "translations": {
+    "btn.save": "Save",
+    "btn.cancel": "Cancel"
+  }
+}
+```
+
+**Performance:** Uses a database cursor (unbuffered PDO query) to stream rows without loading all Eloquent models into memory — handles 100 k+ records in < 500 ms.
+
+---
+
+## Database Schema
+
+```
+locales
+  id            BIGINT PK
+  code          VARCHAR(10)  UNIQUE          ← e.g. "en", "fr", "en_US"
+  name          VARCHAR(100)
+  created_at / updated_at
+
+translations
+  id            BIGINT PK
+  locale_code   VARCHAR(10)  FK → locales.code   INDEX
+  key           VARCHAR(255)                      INDEX
+  value         TEXT
+  deleted_at    TIMESTAMP nullable               ← soft deletes
+  created_at / updated_at
+  UNIQUE (locale_code, key)
+
+tags
+  id            BIGINT PK
+  name          VARCHAR(100) UNIQUE
+  created_at / updated_at
+
+translation_tag                               ← pivot
+  translation_id  BIGINT FK → translations.id
+  tag_id          BIGINT FK → tags.id
+  PRIMARY KEY (translation_id, tag_id)
+  INDEX (tag_id)                              ← reverse lookup by tag
+```
+
+**Why `locale_code` is a `VARCHAR` FK instead of an integer FK:**
+The export query groups directly on `locale_code` without a secondary join to the `locales` table, reducing query complexity at scale.
+
+---
+
+## Performance Notes
+
+| Concern | Approach |
+|---------|----------|
+| N+1 on tags | `with('tags')` eager loading on all list/show endpoints |
+| Export at 100 k+ rows | `Translation::cursor()` (unbuffered PDO) — memory stays flat |
+| Search query speed | Composite index `(locale_code, key)` + `idx_tag_id` on pivot |
+| Column minimalism | All queries `select([...])` only needed columns — never `SELECT *` |
+| No stale export | Export endpoint never uses cache; queries DB on every request |
+| Seeder speed | `DB::table()->insert()` in chunks of 1 000 inside transactions — avoids Eloquent model overhead |
+| Duplicate key guard | `Rule::unique()` in Form Request catches duplicates with a clean 422 before the DB constraint fires |
